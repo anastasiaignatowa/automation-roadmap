@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Маршрутизация запросов</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Manrope:wght@400;500;600;700;800&display=swap');
+
+:root{
+  --bg:#11151B;
+  --panel:#171C24;
+  --panel-line: rgba(255,255,255,0.07);
+  --ink:#E7EAEE;
+  --ink-dim:#8A93A3;
+  --ink-faint:#5B6272;
+
+  --c-user:#94A3B8;
+  --c-tg:#7DD3FC;
+  --c-server:#94A3B8;
+  --c-core:#F472B6;
+  --c-gantt:#FFB454;
+  --c-drive:#5EEAD4;
+  --c-notion:#C4B5FD;
+
+  --mono: 'IBM Plex Mono', ui-monospace, monospace;
+  --sans: 'Manrope', -apple-system, sans-serif;
+}
+
+*{box-sizing:border-box; margin:0; padding:0;}
+html{scroll-behavior:smooth;}
+body{
+  background:var(--bg);
+  color:var(--ink);
+  font-family:var(--sans);
+  line-height:1.6;
+  -webkit-font-smoothing:antialiased;
+}
+body::before{
+  content:"";
+  position:fixed; inset:0;
+  background-image:
+    linear-gradient(rgba(255,255,255,0.025) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255,255,255,0.025) 1px, transparent 1px);
+  background-size: 64px 64px;
+  pointer-events:none; z-index:0;
+}
+
+.wrap{ position:relative; z-index:1; max-width:1100px; margin:0 auto; padding: 64px 32px 120px; }
+
+/* ---------- HERO ---------- */
+.hero{ padding: 24px 0 20px; margin-bottom:56px; }
+.hero-eyebrow{
+  font-family:var(--mono); font-size:12px; letter-spacing:0.16em; text-transform:uppercase;
+  color:var(--ink-faint); display:flex; align-items:center; gap:10px; margin-bottom:28px;
+}
+.hero-eyebrow .dot{ width:6px;height:6px;border-radius:50%; background:var(--c-core); box-shadow:0 0 8px var(--c-core); }
+.hero h1{
+  font-family:var(--sans); font-weight:800; font-size:clamp(32px, 5vw, 54px);
+  line-height:1.1; letter-spacing:-0.02em; max-width:780px; margin-bottom:22px;
+}
+.hero p.lead{ font-size:18px; color:var(--ink-dim); max-width:600px; }
+
+/* ---------- PIPELINE (signature) ---------- */
+.pipeline{
+  margin-top:52px;
+  background:var(--panel);
+  border:1px solid var(--panel-line);
+  border-radius:16px;
+  padding: 40px 32px;
+}
+.pipeline-row{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+  flex-wrap:wrap;
+}
+.pipe-node{
+  display:flex; flex-direction:column; align-items:center; gap:10px;
+  text-align:center;
+  flex:1;
+  min-width:100px;
+}
+.pipe-node .icon{
+  width:52px; height:52px; border-radius:14px;
+  display:flex; align-items:center; justify-content:center;
+  font-family:var(--mono); font-size:11px; font-weight:600;
+  border:1.5px solid var(--nc);
+  color:var(--nc);
+  background: color-mix(in srgb, var(--nc) 10%, transparent);
+}
+.pipe-node.core .icon{
+  width:64px; height:64px;
+  box-shadow: 0 0 24px color-mix(in srgb, var(--nc) 45%, transparent);
+  background: color-mix(in srgb, var(--nc) 16%, transparent);
+}
+.pipe-node .label{ font-size:13px; font-weight:600; color:var(--ink); }
+.pipe-node .sub{ font-family:var(--mono); font-size:10.5px; color:var(--ink-faint); }
+.pipe-arrow{
+  color:var(--ink-faint);
+  font-family:var(--mono);
+  font-size:18px;
+  flex-shrink:0;
+  padding-bottom:26px;
+}
+
+.pipeline-branches{
+  margin-top:28px;
+  padding-top:24px;
+  border-top:1px dashed var(--panel-line);
+  display:flex;
+  justify-content:center;
+  gap:14px;
+  flex-wrap:wrap;
+}
+.branch-chip{
+  font-family:var(--mono); font-size:11.5px; letter-spacing:0.03em;
+  padding:8px 16px; border-radius:100px;
+  border:1px solid color-mix(in srgb, var(--bc) 40%, transparent);
+  color:var(--bc);
+  background: color-mix(in srgb, var(--bc) 10%, transparent);
+}
+
+@media (max-width: 720px){
+  .pipeline-row{ flex-direction:column; }
+  .pipe-arrow{ transform:rotate(90deg); padding:0; }
+}
+
+/* ---------- SECTIONS ---------- */
+.section{ margin-top:20px; }
+.section-head{
+  display:flex; align-items:baseline; gap:14px; margin-bottom:20px;
+}
+.section-num{ font-family:var(--mono); font-size:13px; color:var(--ink-faint); }
+.section h2{ font-size:23px; font-weight:700; letter-spacing:-0.01em; }
+
+.card-grid{
+  display:grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap:16px;
+}
+.sys-card{
+  background:var(--panel);
+  border:1px solid var(--panel-line);
+  border-left:3px solid var(--accent);
+  border-radius:12px;
+  padding:24px 22px;
+}
+.sys-card .tag{
+  font-family:var(--mono); font-size:11px; text-transform:uppercase; letter-spacing:0.06em;
+  color:var(--accent); margin-bottom:10px;
+}
+.sys-card h3{ font-size:16.5px; font-weight:700; margin-bottom:10px; }
+.sys-card p{ font-size:14px; color:#C7CDD7; }
+
+.panel-block{
+  background:var(--panel);
+  border:1px solid var(--panel-line);
+  border-radius:14px;
+  padding: 32px 36px;
+}
+.panel-block p{ font-size:15px; color:#C7CDD7; max-width:680px; }
+.panel-block p + p{ margin-top:12px; }
+
+.split{
+  display:grid;
+  grid-template-columns: 1fr 1fr;
+  gap:16px;
+}
+.split .half{
+  border-radius:12px;
+  padding:22px 24px;
+  border:1px solid var(--panel-line);
+}
+.half.read{ background: color-mix(in srgb, var(--c-drive) 7%, var(--panel)); border-color: color-mix(in srgb, var(--c-drive) 30%, var(--panel-line)); }
+.half.write{ background: color-mix(in srgb, var(--c-core) 7%, var(--panel)); border-color: color-mix(in srgb, var(--c-core) 30%, var(--panel-line)); }
+.half .htag{ font-family:var(--mono); font-size:11px; text-transform:uppercase; letter-spacing:0.06em; margin-bottom:10px; }
+.half.read .htag{ color:var(--c-drive); }
+.half.write .htag{ color:var(--c-core); }
+.half p{ font-size:14px; color:#C7CDD7; }
+
+.scenario-list{ display:flex; flex-direction:column; gap:0; }
+.scenario-item{
+  display:grid; grid-template-columns: 22px 1fr; gap:14px;
+  padding:13px 0; border-bottom:1px solid var(--panel-line);
+  font-size:14.5px; color:#C7CDD7;
+}
+.scenario-item:last-child{ border-bottom:none; }
+.scenario-item .mark{ color:var(--c-core); font-family:var(--mono); }
+
+.stat-row{
+  display:grid; grid-template-columns: repeat(3, 1fr); gap:16px;
+}
+.stat{
+  background:var(--panel); border:1px solid var(--panel-line); border-radius:12px;
+  padding:24px 22px;
+}
+.stat .value{ font-family:var(--sans); font-weight:800; font-size:28px; color:var(--ink); }
+.stat .value span{ font-size:15px; color:var(--ink-dim); font-weight:600; }
+.stat .cap{ margin-top:8px; font-size:13px; color:var(--ink-dim); }
+
+.launch{
+  display:flex; flex-direction:column; gap:0;
+}
+.launch-step{
+  display:grid; grid-template-columns: 32px 1fr; gap:16px;
+  padding:16px 0; position:relative;
+}
+.launch-step:not(:last-child)::after{
+  content:""; position:absolute; left:15px; top:44px; bottom:-2px; width:1px; background:var(--panel-line);
+}
+.launch-step .idx{
+  width:30px; height:30px; border-radius:50%;
+  border:1px solid color-mix(in srgb, var(--c-core) 45%, transparent);
+  color:var(--c-core); font-family:var(--mono); font-size:12px;
+  display:flex; align-items:center; justify-content:center; background:var(--bg); flex-shrink:0;
+}
+.launch-step h4{ font-size:15px; font-weight:700; margin-bottom:4px; }
+.launch-step p{ font-size:13.5px; color:var(--ink-dim); }
+
+.timeline-note{
+  margin-top:18px;
+  display:flex; gap:24px; flex-wrap:wrap;
+}
+.timeline-note .tchip{
+  font-family:var(--mono); font-size:12.5px; color:var(--ink-dim);
+  padding:10px 16px; border:1px solid var(--panel-line); border-radius:10px;
+}
+.timeline-note .tchip strong{ color:var(--ink); font-family:var(--sans); }
+
+.back-link{
+  display:inline-flex;
+  align-items:center;
+  gap:10px;
+  margin-top:40px;
+  padding:13px 22px;
+  border-radius:100px;
+  border:1px solid var(--panel-line);
+  color:var(--ink-dim);
+  text-decoration:none;
+  font-family:var(--mono);
+  font-size:13px;
+  letter-spacing:0.02em;
+  transition: border-color .2s ease, color .2s ease;
+}
+.back-link:hover{ border-color:var(--ink-faint); color:var(--ink); }
+
+/* ---------- LAYOUT: RAIL + CONTENT ---------- */
+.layout{
+  display:grid;
+  grid-template-columns: 220px 1fr;
+  gap: 48px;
+  align-items:start;
+  margin-top:56px;
+}
+.rail{
+  position:sticky;
+  top:40px;
+  display:flex;
+  flex-direction:column;
+  gap:2px;
+}
+.rail-line{
+  position:absolute;
+  left:9px; top:14px; bottom:14px; width:1px;
+  background:var(--panel-line);
+}
+.rail a{
+  position:relative;
+  display:flex; align-items:center; gap:14px;
+  padding:11px 4px;
+  text-decoration:none;
+  color:var(--ink-faint);
+  font-family:var(--mono);
+  font-size:12.5px;
+  transition:color .2s ease;
+}
+.rail a:hover{ color:var(--ink); }
+.rail a .node{
+  width:19px; height:19px; border-radius:50%;
+  background:var(--panel);
+  border:1px solid var(--panel-line);
+  display:flex; align-items:center; justify-content:center;
+  font-size:9px; flex-shrink:0; z-index:1;
+  transition: border-color .2s ease;
+}
+
+.modules{ display:flex; flex-direction:column; gap:20px; scroll-margin-top:40px; }
+.section{ scroll-margin-top:40px; }
+
+@media (max-width: 860px){
+  .card-grid{ grid-template-columns: 1fr; }
+  .split{ grid-template-columns: 1fr; }
+  .stat-row{ grid-template-columns: 1fr; }
+  .layout{ grid-template-columns: 1fr; }
+  .rail{ position:static; flex-direction:row; overflow-x:auto; gap:18px; padding-bottom:8px; }
+  .rail-line{ display:none; }
+  .rail a .label{ display:none; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="hero">
+    <div class="hero-eyebrow"><span class="dot"></span>AI / AUTOMATION · МАРШРУТИЗАЦИЯ</div>
+    <h1>Как это будет работать</h1>
+    <p class="lead">Внутренний AI-ассистент на базе Claude, доступный сотрудникам через Telegram-бота — схема того, куда уходит запрос и откуда возвращается ответ</p>
+
+    <div class="pipeline">
+      <div class="pipeline-row">
+        <div class="pipe-node" style="--nc:var(--c-user)">
+          <div class="icon">USER</div>
+          <div class="label">Пользователь</div>
+          <div class="sub">пишет обычным языком</div>
+        </div>
+        <div class="pipe-arrow">→</div>
+        <div class="pipe-node" style="--nc:var(--c-tg)">
+          <div class="icon">TG</div>
+          <div class="label">Telegram-бот</div>
+          <div class="sub">принимает запрос</div>
+        </div>
+        <div class="pipe-arrow">→</div>
+        <div class="pipe-node" style="--nc:var(--c-server)">
+          <div class="icon">SRV</div>
+          <div class="label">Сервер</div>
+          <div class="sub">проверяет права</div>
+        </div>
+        <div class="pipe-arrow">→</div>
+        <div class="pipe-node core" style="--nc:var(--c-core)">
+          <div class="icon">AI</div>
+          <div class="label">Claude</div>
+          <div class="sub">решает и собирает</div>
+        </div>
+        <div class="pipe-arrow">→</div>
+        <div class="pipe-node" style="--nc:var(--ink-dim)">
+          <div class="icon">OUT</div>
+          <div class="label">Ответ / файл</div>
+          <div class="sub">возвращается юзеру</div>
+        </div>
+      </div>
+      <div class="pipeline-branches">
+        <div class="branch-chip" style="--bc:var(--c-gantt)">GanttPRO</div>
+        <div class="branch-chip" style="--bc:var(--c-drive)">Google Диск</div>
+        <div class="branch-chip" style="--bc:var(--c-notion)">Notion</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="layout">
+    <nav class="rail">
+      <div class="rail-line"></div>
+      <a href="#m1"><span class="node" style="color:var(--c-core); border-color:var(--c-core)">01</span><span class="label">Системы</span></a>
+      <a href="#m2"><span class="node" style="color:var(--c-tg); border-color:var(--c-tg)">02</span><span class="label">Доступ</span></a>
+      <a href="#m3"><span class="node" style="color:var(--c-drive); border-color:var(--c-drive)">03</span><span class="label">Читаем / создаём</span></a>
+      <a href="#m4"><span class="node" style="color:var(--c-gantt); border-color:var(--c-gantt)">04</span><span class="label">Стоимость</span></a>
+      <a href="#m5"><span class="node" style="color:var(--c-notion); border-color:var(--c-notion)">05</span><span class="label">Запуск</span></a>
+      <a href="#m6"><span class="node" style="color:var(--c-server); border-color:var(--c-server)">06</span><span class="label">Срок</span></a>
+    </nav>
+
+  <div class="modules">
+
+    <section class="section" id="m1">
+      <div class="section-head"><div class="section-num">01</div><h2>Три системы на старте</h2></div>
+      <div class="card-grid">
+        <div class="sys-card" style="--accent:var(--c-gantt)">
+          <div class="tag">GanttPRO</div>
+          <h3>Проекты и сроки</h3>
+          <p>Получение проектов, задач, сроков, статусов, исполнителей и прогресса</p>
+        </div>
+        <div class="sys-card" style="--accent:var(--c-drive)">
+          <div class="tag">Google Диск</div>
+          <h3>Документы и шаблоны</h3>
+          <p>Поиск и чтение документов, использование шаблонов, создание и сохранение новых файлов</p>
+        </div>
+        <div class="sys-card" style="--accent:var(--c-notion)">
+          <div class="tag">Notion</div>
+          <h3>Каталог продукции</h3>
+          <p>Поиск и чтение позиций каталога, сверка со сметами и добавление новых товаров после подтверждения</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="m2">
+      <div class="section-head"><div class="section-num">02</div><h2>Доступ к боту</h2></div>
+      <div class="panel-block">
+        <p>Бот не будет публичным — доступ предоставляется только пользователям, чьи Telegram ID заранее внесены в список разрешённых</p>
+        <p>При необходимости можно настроить разные права: например, руководитель видит все проекты, а сотрудник — только те, к которым ему предоставлен доступ</p>
+        <p>На первом этапе лучше подключить несколько тестовых пользователей с одинаковым ограниченным уровнем доступа, а затем расширять систему</p>
+      </div>
+    </section>
+
+    <section class="section" id="m3">
+      <div class="section-head"><div class="section-num">03</div><h2>Что читаем, что создаём</h2></div>
+      <div class="split">
+        <div class="half read">
+          <div class="htag">Без подтверждения</div>
+          <p>На первом этапе внешние интеграции настраиваются преимущественно на чтение. Создание новых файлов разрешено в отдельной папке Google Диска</p>
+        </div>
+        <div class="half write">
+          <div class="htag">Только с подтверждением</div>
+          <p>Изменение исходных документов, задач и сроков добавляется позже — и только после явного подтверждения пользователя</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="m4">
+      <div class="section-head"><div class="section-num">04</div><h2>Стоимость</h2></div>
+      <div class="stat-row">
+        <div class="stat">
+          <div class="value">$15<span>–20</span></div>
+          <div class="cap">жёсткий лимит на первый тестовый месяц</div>
+        </div>
+        <div class="stat">
+          <div class="value">~$30<span>/мес</span></div>
+          <div class="cap">ориентир для команды до 10 человек при умеренном использовании</div>
+        </div>
+        <div class="stat">
+          <div class="value">$0<span>инфра</span></div>
+          <div class="cap">Telegram Bot API и Google Cloud Run бесплатны для пилота</div>
+        </div>
+      </div>
+      <div class="panel-block" style="margin-top:16px;">
+        <p>Основная регулярная статья расходов — Claude API: оплата зависит от количества использованных токенов, то есть от числа запросов, объёма переданных документов, длины истории переписки и размера ответов</p>
+        <p>За первый месяц пилота стоит посмотреть, сколько запросов делают сотрудники, какие задачи используются чаще всего, сколько в среднем стоит один отчёт или презентация и какие операции расходуют больше всего токенов — после этого лимит можно увеличить, уменьшить или перераспределить</p>
+      </div>
+    </section>
+
+    <section class="section" id="m5">
+      <div class="section-head"><div class="section-num">05</div><h2>Порядок запуска</h2></div>
+      <div class="panel-block">
+        <div class="launch">
+          <div class="launch-step"><div class="idx">1</div><div><h4>MVP и сценарии</h4><p>Какие задачи бот выполняет в первой версии, структура результатов и шаблонов, что пока не входит в MVP</p></div></div>
+          <div class="launch-step"><div class="idx">2</div><div><h4>Пользователи и права</h4><p>Telegram ID тестовых пользователей, доступные им проекты, папки и страницы, действия без подтверждения</p></div></div>
+          <div class="launch-step"><div class="idx">3</div><div><h4>Бот и сервер</h4><p>Создание бота, подключение сервера, проверка Telegram ID, хранение истории запросов, обработка ошибок</p></div></div>
+          <div class="launch-step"><div class="idx">4</div><div><h4>Подключение Claude</h4><p>Claude API, системные инструкции, типовые сценарии, лимит расходов, правила выбора инструментов</p></div></div>
+          <div class="launch-step"><div class="idx">5</div><div><h4>Подключение GanttPRO</h4><p>API для проектов, задач, сроков, статусов, прогресса и данных для отчётности</p></div></div>
+          <div class="launch-step"><div class="idx">6</div><div><h4>Подключение Google Диска</h4><p>Отдельный корпоративный аккаунт ассистента с доступом только к выбранным папкам, поиск, чтение, создание файлов</p></div></div>
+          <div class="launch-step"><div class="idx">7</div><div><h4>Подключение Notion</h4><p>Внутренняя интеграция с доступом только к выбранным страницам и базам знаний</p></div></div>
+          <div class="launch-step"><div class="idx">8</div><div><h4>Типовые задачи</h4><p>Готовые сценарии отчёта, анализа проекта и презентации, корпоративные шаблоны, проверка качества результатов</p></div></div>
+          <div class="launch-step"><div class="idx">9</div><div><h4>Тестирование</h4><p>Права пользователей, корректность данных, отсутствующие файлы, недоступность сервисов, лимит расходов, безопасность ключей</p></div></div>
+          <div class="launch-step"><div class="idx">10</div><div><h4>Закрытый пилот</h4><p>Сначала 2–3 пользователя и сбор обратной связи, затем расширение до 10 человек и оценка реальной стоимости</p></div></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="m6">
+      <div class="section-head"><div class="section-num">06</div><h2>Срок</h2></div>
+      <div class="panel-block">
+        <p>На создание технически работающей версии потребуется ориентировочно 2–3 недели</p>
+        <div class="timeline-note">
+          <div class="tchip"><strong>2–3 недели</strong> — рабочий MVP</div>
+          <div class="tchip"><strong>~1 месяц</strong> — полный запуск с пилотом</div>
+        </div>
+      </div>
+    </section>
+
+    <a class="back-link" href="index.html">← Карта автоматизации</a>
+
+  </div>
+  </div>
+
+</div>
+</body>
+</html>
